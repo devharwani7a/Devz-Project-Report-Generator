@@ -1,0 +1,79 @@
+// Reference relational schema mirroring the runtime SQLite tables managed via node:sqlite.
+// Kept for documentation and schema transparency; runtime uses zero-native-dependency node:sqlite.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:../data/arthareport.sqlite"
+}
+
+model UserProfile {
+  id        Int      @id @default(1)
+  data      String
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("user_profile")
+}
+
+model Business {
+  id           String          @id
+  name         String
+  constitution String
+  category     String
+  data         String
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+  reports      ProjectReport[]
+
+  @@map("businesses")
+}
+
+model ProjectReport {
+  id                  String               @id
+  businessId          String               @map("business_id")
+  business            Business             @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  title               String
+  category            String
+  status              String
+  firstProjectionYear Int                  @map("first_projection_year")
+  projectionYears     Int                  @map("projection_years")
+  data                String
+  createdAt           DateTime             @default(now()) @map("created_at")
+  updatedAt           DateTime             @updatedAt @map("updated_at")
+  documents           SupportingDocument[]
+  auditLogs           AuditLog[]
+
+  @@map("project_reports")
+}
+
+model SupportingDocument {
+  id              String        @id
+  projectReportId String        @map("project_report_id")
+  projectReport   ProjectReport @relation(fields: [projectReportId], references: [id], onDelete: Cascade)
+  fileName        String        @map("file_name")
+  storedName      String        @map("stored_name")
+  fileType        String        @map("file_type")
+  docCategory     String        @map("doc_category")
+  fileSize        Int           @map("file_size")
+  createdAt       DateTime      @default(now()) @map("created_at")
+
+  @@map("supporting_documents")
+}
+
+model AuditLog {
+  id              String        @id
+  projectReportId String        @map("project_report_id")
+  projectReport   ProjectReport @relation(fields: [projectReportId], references: [id], onDelete: Cascade)
+  entityType      String        @map("entity_type")
+  entityId        String        @map("entity_id")
+  fieldName       String        @map("field_name")
+  oldValue        String        @map("old_value")
+  newValue        String        @map("new_value")
+  reason          String        @default("")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  @@map("audit_logs")
+}

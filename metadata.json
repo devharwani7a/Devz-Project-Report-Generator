@@ -1,0 +1,6 @@
+{
+  "name": "ArthaReport — Indian Business Project Report Generator",
+  "description": "A deterministic, local-first web application for Chartered Accountants and financial consultants to prepare bank loan project reports with projected financial statements, DSCR analysis, and PDF, Excel, and Word exports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
