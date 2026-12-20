@@ -1465,7 +1465,7 @@ function getScaleLabel(scale) {
       return "\u20B9 in Crores";
     case "RUPEES":
     default:
-      return "Actual \u20B9";
+      return "Exact \u20B9";
   }
 }
 function formatINR(valueInRupees, options = {}) {
@@ -2371,12 +2371,75 @@ function runFinancialEngine(project) {
 import PDFDocument from "pdfkit";
 import fs2 from "node:fs";
 import path2 from "node:path";
-var NAVY = "#111B2B";
-var ACCENT = "#1B4332";
+
+// lib/formatting/themes.ts
+var REPORT_THEMES = [
+  {
+    id: "green",
+    label: "Forest Green",
+    accent: "#1B4332",
+    headerBg: "#111B2B",
+    subBg: "#ECF3EF",
+    totalBg: "#D9E5DE",
+    swatch: "#1B4332"
+  },
+  {
+    id: "blue",
+    label: "Royal Blue",
+    accent: "#1E3A8A",
+    headerBg: "#172554",
+    subBg: "#EFF6FF",
+    totalBg: "#DBEAFE",
+    swatch: "#1E3A8A"
+  },
+  {
+    id: "purple",
+    label: "Deep Purple",
+    accent: "#5B21B6",
+    headerBg: "#2E1065",
+    subBg: "#F5F3FF",
+    totalBg: "#EDE9FE",
+    swatch: "#5B21B6"
+  },
+  {
+    id: "teal",
+    label: "Classic Teal",
+    accent: "#0F766E",
+    headerBg: "#134E4A",
+    subBg: "#F0FDFA",
+    totalBg: "#CCFBF1",
+    swatch: "#0F766E"
+  },
+  {
+    id: "burgundy",
+    label: "Burgundy",
+    accent: "#7F1D1D",
+    headerBg: "#450A0A",
+    subBg: "#FEF2F2",
+    totalBg: "#FEE2E2",
+    swatch: "#7F1D1D"
+  },
+  {
+    id: "slate",
+    label: "Charcoal Slate",
+    accent: "#334155",
+    headerBg: "#0F172A",
+    subBg: "#F1F5F9",
+    totalBg: "#E2E8F0",
+    swatch: "#334155"
+  }
+];
+function resolveReportTheme(id) {
+  return REPORT_THEMES.find((t) => t.id === id) || REPORT_THEMES[0];
+}
+function hexNoHash(hex) {
+  return hex.replace(/^#/, "").toUpperCase();
+}
+
+// lib/document-generation/pdf.ts
 var MUTED = "#526071";
 var LINE = "#CBD5E1";
 var ALT_BG = "#F4F6F8";
-var SUB_BG = "#EBF2EE";
 var ERR_COLOR = "#B91C1C";
 function resolveFontPaths() {
   const localDir = path2.resolve(process.cwd(), "public", "assets", "fonts");
@@ -2391,7 +2454,12 @@ function resolveFontPaths() {
     serifBold: fs2.existsSync(serifBold) ? serifBold : "Times-Bold"
   };
 }
-function generateProjectPDF(project, output, settings) {
+function generateProjectPDF(project, output, settings, themeId) {
+  const theme = resolveReportTheme(themeId);
+  const NAVY = theme.headerBg;
+  const ACCENT = theme.accent;
+  const SUB_BG = theme.subBg;
+  const TOTAL_BG = theme.totalBg;
   return new Promise((resolve, reject) => {
     try {
       const fonts = resolveFontPaths();
@@ -2459,16 +2527,18 @@ function generateProjectPDF(project, output, settings) {
         const rowPadY = 4;
         const rowPadX = 4;
         const fontSize = headers.length > 6 ? 6.9 : 7.5;
+        const hasMultiLineHeader = headers.some((h) => h.includes("\n"));
         const renderHeaderRow = () => {
           const y = doc.y;
-          const h = 19;
+          const h = hasMultiLineHeader ? 26 : 19;
           doc.rect(leftX, y, contentW, h).fill(NAVY);
           let cx = leftX;
           headers.forEach((hdr, i) => {
-            doc.font("BodyBold").fontSize(fontSize).fillColor("#FFFFFF").text(hdr, cx + rowPadX, y + 5, {
+            doc.font("BodyBold").fontSize(fontSize).fillColor("#FFFFFF").text(hdr, cx + rowPadX, y + 4, {
               width: colWidths[i] - rowPadX * 2,
               align: i >= rightAlignFrom ? "right" : "left",
-              lineBreak: false
+              lineBreak: hasMultiLineHeader,
+              lineGap: 1
             });
             cx += colWidths[i];
           });
@@ -2487,7 +2557,9 @@ function generateProjectPDF(project, output, settings) {
             renderHeaderRow();
           }
           const y = doc.y;
-          if (row.style === "total" || row.style === "subtotal") {
+          if (row.style === "total") {
+            doc.rect(leftX, y, contentW, maxH).fill(TOTAL_BG);
+          } else if (row.style === "subtotal") {
             doc.rect(leftX, y, contentW, maxH).fill(SUB_BG);
           } else if (rIdx % 2 === 1) {
             doc.rect(leftX, y, contentW, maxH).fill(ALT_BG);
@@ -2575,7 +2647,8 @@ function generateProjectPDF(project, output, settings) {
       doc.addPage();
       const activeChapters = [...project.narratives].filter((c) => c.included).sort((a, b) => a.sortOrder - b.sortOrder);
       let secNum = 0;
-      const yearCols = output.fyLabels;
+      const yearCols = output.fyLabels.map((l) => `${l}
+(Projected)`);
       const makeYearWidths = (labelW, count) => {
         const rem = contentW - labelW;
         const per = count > 0 ? rem / count : rem;
@@ -2669,26 +2742,55 @@ ${p.designation}`,
           }
           drawTable(["Source", "Details", `Amount (${scaleLabel})`], finRows, [160, 210, contentW - 370], 2);
         }
-        if (ch.sectionKey === "financial_performance" && output.historicalPL.length > 0) {
-          const hLabels = output.historicalPL.map((h) => `${h.fyLabel}
-(${h.status})`);
-          drawTable(
-            ["Particulars", ...hLabels],
-            [
-              { cells: ["Total Revenue", ...output.historicalPL.map((h) => money(h.data.totalRevenue))] },
-              { cells: ["Direct Costs / COGS", ...output.historicalPL.map((h) => money(h.data.totalDirectCost))] },
-              { cells: ["Gross Profit", ...output.historicalPL.map((h) => money(h.data.grossProfit))], style: "subtotal" },
-              { cells: ["Operating Expenses", ...output.historicalPL.map((h) => money(h.data.totalOperatingExpenses))] },
-              { cells: ["EBITDA", ...output.historicalPL.map((h) => money(h.data.ebitda))], style: "subtotal" },
-              { cells: ["Depreciation", ...output.historicalPL.map((h) => money(h.data.depreciation))] },
-              { cells: ["Interest", ...output.historicalPL.map((h) => money(h.data.interest))] },
-              { cells: ["Profit Before Tax (PBT)", ...output.historicalPL.map((h) => money(h.data.pbt))] },
-              { cells: ["Income Tax", ...output.historicalPL.map((h) => money(h.data.incomeTax))] },
-              { cells: ["Profit After Tax (PAT)", ...output.historicalPL.map((h) => money(h.data.pat))], style: "total" }
-            ],
-            makeYearWidths(190, hLabels.length),
-            1
-          );
+        if (ch.sectionKey === "financial_performance" && (output.historicalPL.length > 0 || output.historicalBS.length > 0)) {
+          if (output.historicalPL.length > 0) {
+            const hLabels = output.historicalPL.map((h) => `${h.fyLabel}
+(${h.status === "PROVISIONAL" ? "Provisional" : "Actual"})`);
+            doc.font("BodyBold").fontSize(9).fillColor(NAVY).text(`Historical Profit & Loss Account (${scaleLabel})`, leftX, doc.y);
+            doc.moveDown(0.25);
+            drawTable(
+              ["Particulars", ...hLabels],
+              [
+                { cells: ["Total Revenue", ...output.historicalPL.map((h) => money(h.data.totalRevenue))] },
+                { cells: ["Direct Costs / COGS", ...output.historicalPL.map((h) => money(h.data.totalDirectCost))] },
+                { cells: ["Gross Profit", ...output.historicalPL.map((h) => money(h.data.grossProfit))], style: "subtotal" },
+                { cells: ["Operating Expenses", ...output.historicalPL.map((h) => money(h.data.totalOperatingExpenses))] },
+                { cells: ["EBITDA", ...output.historicalPL.map((h) => money(h.data.ebitda))], style: "subtotal" },
+                { cells: ["Depreciation", ...output.historicalPL.map((h) => money(h.data.depreciation))] },
+                { cells: ["Interest", ...output.historicalPL.map((h) => money(h.data.interest))] },
+                { cells: ["Profit Before Tax (PBT)", ...output.historicalPL.map((h) => money(h.data.pbt))] },
+                { cells: ["Income Tax", ...output.historicalPL.map((h) => money(h.data.incomeTax))] },
+                { cells: ["Profit After Tax (PAT)", ...output.historicalPL.map((h) => money(h.data.pat))], style: "total" }
+              ],
+              makeYearWidths(190, hLabels.length),
+              1
+            );
+          }
+          if (output.historicalBS.length > 0) {
+            const hLabels = output.historicalBS.map((h) => `${h.fyLabel}
+(${h.status === "PROVISIONAL" ? "Provisional" : "Actual"})`);
+            ensureSpace(100);
+            doc.font("BodyBold").fontSize(9).fillColor(NAVY).text(`Historical Balance Sheet (${scaleLabel})`, leftX, doc.y);
+            doc.moveDown(0.25);
+            drawTable(
+              ["Particulars", ...hLabels],
+              [
+                { cells: ["Total Equity", ...output.historicalBS.map((h) => money(h.data.totalEquity))] },
+                { cells: ["Non-Current Liabilities", ...output.historicalBS.map((h) => money(h.data.totalNonCurrentLiabilities))] },
+                { cells: ["Current Liabilities", ...output.historicalBS.map((h) => money(h.data.totalCurrentLiabilities))] },
+                { cells: ["Total Equity & Liabilities", ...output.historicalBS.map((h) => money(h.data.totalEquityAndLiabilities))], style: "total" },
+                { cells: ["Non-Current Assets", ...output.historicalBS.map((h) => money(h.data.totalNonCurrentAssets))] },
+                { cells: ["Current Assets", ...output.historicalBS.map((h) => money(h.data.totalCurrentAssets))] },
+                { cells: ["Total Assets", ...output.historicalBS.map((h) => money(h.data.totalAssets))], style: "total" },
+                {
+                  cells: ["Balance Check (A \u2212 E&L)", ...output.historicalBS.map((h) => money(h.data.difference))],
+                  style: output.historicalBS.some((h) => Math.abs(h.data.difference) > 1) ? "error" : "subtotal"
+                }
+              ],
+              makeYearWidths(190, hLabels.length),
+              1
+            );
+          }
         }
         if (ch.sectionKey === "financial_projections") {
           doc.font("BodyBold").fontSize(9).fillColor(NAVY).text(`Projected Profit & Loss Account (${scaleLabel})`, leftX, doc.y);
@@ -2867,10 +2969,11 @@ ${p.designation}`,
 
 // lib/document-generation/excel.ts
 import ExcelJS from "exceljs";
+var INPUT_FILL = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFBEB" } };
 var HDR_FILL = { type: "pattern", pattern: "solid", fgColor: { argb: "FF111B2B" } };
 var SUB_FILL = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEBF2EE" } };
-var INPUT_FILL = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFBEB" } };
 var TOTAL_FILL = { type: "pattern", pattern: "solid", fgColor: { argb: "FFD9E5DE" } };
+var TITLE_ARGB = "FF1B4332";
 var THIN_BORDER = {
   top: { style: "thin", color: { argb: "FFCBD5E1" } },
   left: { style: "thin", color: { argb: "FFCBD5E1" } },
@@ -2936,7 +3039,7 @@ function addSheetTitle(ws, title, subtitle, spanCols) {
   ws.mergeCells(1, 1, 1, spanCols);
   const t = ws.getCell(1, 1);
   t.value = title;
-  t.font = { name: "Calibri", size: 13, bold: true, color: { argb: "FF1B4332" } };
+  t.font = { name: "Calibri", size: 13, bold: true, color: { argb: TITLE_ARGB } };
   ws.mergeCells(2, 1, 2, spanCols);
   const s = ws.getCell(2, 1);
   s.value = subtitle;
@@ -2944,14 +3047,19 @@ function addSheetTitle(ws, title, subtitle, spanCols) {
   ws.getRow(1).height = 24;
   ws.getRow(2).height = 16;
 }
-async function generateProjectExcel(project, output, settings) {
+async function generateProjectExcel(project, output, settings, themeId) {
+  const theme = resolveReportTheme(themeId);
+  HDR_FILL = { type: "pattern", pattern: "solid", fgColor: { argb: `FF${hexNoHash(theme.headerBg)}` } };
+  SUB_FILL = { type: "pattern", pattern: "solid", fgColor: { argb: `FF${hexNoHash(theme.subBg)}` } };
+  TOTAL_FILL = { type: "pattern", pattern: "solid", fgColor: { argb: `FF${hexNoHash(theme.totalBg)}` } };
+  TITLE_ARGB = `FF${hexNoHash(theme.accent)}`;
   const wb = new ExcelJS.Workbook();
   wb.creator = settings.consultantName || settings.firmName || "ArthaReport";
   wb.created = /* @__PURE__ */ new Date();
   const n = output.years.length;
-  const fyHeaders = output.fyLabels;
+  const fyHeaders = output.fyLabels.map((l) => `${l} (Proj.)`);
   const wsInfo = wb.addWorksheet("Project Information");
-  addSheetTitle(wsInfo, project.title, "Indian Business Project Report \u2014 Amounts stored in Actual INR", 2);
+  addSheetTitle(wsInfo, project.title, "Indian Business Project Report \u2014 Amounts stored in Exact INR", 2);
   wsInfo.columns = [{ width: 32 }, { width: 58 }];
   const infoPairs = [
     ["Enterprise Name", project.business.name],
@@ -3008,7 +3116,7 @@ async function generateProjectExcel(project, output, settings) {
   });
   setupPrint(wsProm, true);
   const wsCost = wb.addWorksheet("Project Cost");
-  addSheetTitle(wsCost, "Project Cost Estimate", "All figures in Actual INR (Yellow = Input cells, Green = Formula totals)", 4);
+  addSheetTitle(wsCost, "Project Cost Estimate", "All figures in Exact INR (Yellow = Input cells, Tinted = Formula totals)", 4);
   wsCost.columns = [{ width: 26 }, { width: 20 }, { width: 34 }, { width: 20 }];
   styleHeaderRow(wsCost.addRow(["Category", "Sub-Category", "Description", "Amount (\u20B9)"]), 4);
   const costStart = 4;
@@ -3134,7 +3242,7 @@ async function generateProjectExcel(project, output, settings) {
   wsAssump.addRow(["Depreciation", "Accounting SLM/WDV per asset schedule; separate from Income Tax Act depreciation."]);
   setupPrint(wsAssump);
   const wsDep = wb.addWorksheet("Depreciation Schedule");
-  addSheetTitle(wsDep, "Fixed Assets & Depreciation Schedule", "All amounts in Actual INR", 1 + n);
+  addSheetTitle(wsDep, "Fixed Assets & Depreciation Schedule", "All amounts in Exact INR (Projected years)", 1 + n);
   wsDep.columns = [{ width: 30 }, ...fyHeaders.map(() => ({ width: 18 }))];
   styleHeaderRow(wsDep.addRow(["Particulars", ...fyHeaders]), 1 + n);
   const ds = output.depreciationSchedule;
@@ -3443,11 +3551,7 @@ import {
   TextRun,
   WidthType
 } from "docx";
-var NAVY2 = "111B2B";
-var ACCENT2 = "1B4332";
 var MUTED2 = "526071";
-var SUB_BG2 = "EBF2EE";
-var HDR_BG = "111B2B";
 var ALT_BG2 = "F4F6F8";
 var BORDER_COLOR = "CBD5E1";
 var CELL_BORDER = {
@@ -3456,81 +3560,88 @@ var CELL_BORDER = {
   left: { style: BorderStyle.SINGLE, size: 4, color: BORDER_COLOR },
   right: { style: BorderStyle.SINGLE, size: 4, color: BORDER_COLOR }
 };
-function makeTable(headers, rows, rightAlignFrom = 1) {
-  const headerRow = new TableRow({
-    tableHeader: true,
-    children: headers.map(
-      (h, i) => new TableCell({
-        shading: { fill: HDR_BG, type: ShadingType.CLEAR },
-        borders: CELL_BORDER,
-        children: [
-          new Paragraph({
-            alignment: i >= rightAlignFrom ? AlignmentType.RIGHT : AlignmentType.LEFT,
-            spacing: { before: 60, after: 60 },
-            children: [new TextRun({ text: h, bold: true, color: "FFFFFF", size: 17, font: "Calibri" })]
-          })
-        ]
-      })
-    )
-  });
-  const bodyRows = rows.map(
-    (r, rIdx) => new TableRow({
-      children: r.cells.map(
-        (val, i) => new TableCell({
-          shading: r.style === "total" || r.style === "subtotal" ? { fill: SUB_BG2, type: ShadingType.CLEAR } : rIdx % 2 === 1 ? { fill: ALT_BG2, type: ShadingType.CLEAR } : void 0,
+async function generateProjectWord(project, output, settings, themeId) {
+  const theme = resolveReportTheme(themeId);
+  const NAVY = hexNoHash(theme.headerBg);
+  const ACCENT = hexNoHash(theme.accent);
+  const SUB_BG = hexNoHash(theme.subBg);
+  const TOTAL_BG = hexNoHash(theme.totalBg);
+  const HDR_BG = NAVY;
+  function makeTable(headers, rows, rightAlignFrom = 1) {
+    const headerRow = new TableRow({
+      tableHeader: true,
+      children: headers.map(
+        (h, i) => new TableCell({
+          shading: { fill: HDR_BG, type: ShadingType.CLEAR },
           borders: CELL_BORDER,
           children: [
             new Paragraph({
               alignment: i >= rightAlignFrom ? AlignmentType.RIGHT : AlignmentType.LEFT,
-              spacing: { before: 45, after: 45 },
-              children: [
-                new TextRun({
-                  text: val,
-                  bold: r.style === "total" || r.style === "subtotal",
-                  color: NAVY2,
-                  size: 16,
-                  font: "Calibri"
-                })
-              ]
+              spacing: { before: 60, after: 60 },
+              children: [new TextRun({ text: h, bold: true, color: "FFFFFF", size: 16, font: "Calibri" })]
             })
           ]
         })
       )
-    })
-  );
-  return new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
-    rows: [headerRow, ...bodyRows]
-  });
-}
-function makeHeading(num, title) {
-  return new Paragraph({
-    heading: HeadingLevel.HEADING_1,
-    spacing: { before: 280, after: 120 },
-    border: { bottom: { color: ACCENT2, size: 8, style: BorderStyle.SINGLE, space: 4 } },
-    children: [new TextRun({ text: `${num} ${title}`, bold: true, color: ACCENT2, size: 26, font: "Georgia" })]
-  });
-}
-function makeSubHeading(text) {
-  return new Paragraph({
-    heading: HeadingLevel.HEADING_2,
-    spacing: { before: 180, after: 80 },
-    children: [new TextRun({ text, bold: true, color: NAVY2, size: 20, font: "Calibri" })]
-  });
-}
-function makeBody(text) {
-  return text.split(/\n+/).filter((p) => p.trim()).map(
-    (p) => new Paragraph({
-      alignment: AlignmentType.JUSTIFIED,
-      spacing: { before: 40, after: 80, line: 276 },
-      children: [new TextRun({ text: p.trim(), color: NAVY2, size: 19, font: "Calibri" })]
-    })
-  );
-}
-async function generateProjectWord(project, output, settings) {
+    });
+    const bodyRows = rows.map(
+      (r, rIdx) => new TableRow({
+        children: r.cells.map(
+          (val, i) => new TableCell({
+            shading: r.style === "total" ? { fill: TOTAL_BG, type: ShadingType.CLEAR } : r.style === "subtotal" ? { fill: SUB_BG, type: ShadingType.CLEAR } : rIdx % 2 === 1 ? { fill: ALT_BG2, type: ShadingType.CLEAR } : void 0,
+            borders: CELL_BORDER,
+            children: [
+              new Paragraph({
+                alignment: i >= rightAlignFrom ? AlignmentType.RIGHT : AlignmentType.LEFT,
+                spacing: { before: 45, after: 45 },
+                children: [
+                  new TextRun({
+                    text: val,
+                    bold: r.style === "total" || r.style === "subtotal",
+                    color: "111B2B",
+                    size: 16,
+                    font: "Calibri"
+                  })
+                ]
+              })
+            ]
+          })
+        )
+      })
+    );
+    return new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      rows: [headerRow, ...bodyRows]
+    });
+  }
+  function makeHeading(num, title) {
+    return new Paragraph({
+      heading: HeadingLevel.HEADING_1,
+      spacing: { before: 280, after: 120 },
+      border: { bottom: { color: ACCENT, size: 8, style: BorderStyle.SINGLE, space: 4 } },
+      children: [new TextRun({ text: `${num} ${title}`, bold: true, color: ACCENT, size: 26, font: "Georgia" })]
+    });
+  }
+  function makeSubHeading(text) {
+    return new Paragraph({
+      heading: HeadingLevel.HEADING_2,
+      spacing: { before: 180, after: 80 },
+      children: [new TextRun({ text, bold: true, color: ACCENT, size: 20, font: "Calibri" })]
+    });
+  }
+  function makeBody(text) {
+    return text.split(/\n+/).filter((p) => p.trim()).map(
+      (p) => new Paragraph({
+        alignment: AlignmentType.JUSTIFIED,
+        spacing: { before: 40, after: 80, line: 276 },
+        children: [new TextRun({ text: p.trim(), color: "111B2B", size: 19, font: "Calibri" })]
+      })
+    );
+  }
   const scale = settings.defaultCurrencyScale || "LAKHS";
   const scaleLabel = getScaleLabel(scale);
   const money = (v) => formatINR(v, { scale, symbol: "\u20B9", showParensForNegative: true });
+  const projYearCols = output.fyLabels.map((l) => `${l} (Projected)`);
   const activeChapters = [...project.narratives].filter((c) => c.included).sort((a, b) => a.sortOrder - b.sortOrder);
   const children = [
     // Cover page
@@ -3540,7 +3651,7 @@ async function generateProjectWord(project, output, settings) {
         new TextRun({
           text: (settings.coverSubtitle || "BANK LOAN PROJECT REPORT").toUpperCase(),
           bold: true,
-          color: ACCENT2,
+          color: ACCENT,
           size: 22,
           font: "Calibri"
         })
@@ -3548,7 +3659,7 @@ async function generateProjectWord(project, output, settings) {
     }),
     new Paragraph({
       spacing: { before: 120, after: 160 },
-      children: [new TextRun({ text: project.title, bold: true, color: NAVY2, size: 46, font: "Georgia" })]
+      children: [new TextRun({ text: project.title, bold: true, color: NAVY, size: 46, font: "Georgia" })]
     }),
     new Paragraph({
       spacing: { before: 80, after: 400 },
@@ -3569,8 +3680,8 @@ async function generateProjectWord(project, output, settings) {
       ],
       99
     ),
-    new Paragraph({ spacing: { before: 400, after: 60 }, children: [new TextRun({ text: "PREPARED BY", bold: true, color: ACCENT2, size: 16, font: "Calibri" })] }),
-    new Paragraph({ children: [new TextRun({ text: settings.firmName || settings.consultantName || "[Firm / Consultant Name]", bold: true, size: 22, color: NAVY2, font: "Calibri" })] }),
+    new Paragraph({ spacing: { before: 400, after: 60 }, children: [new TextRun({ text: "PREPARED BY", bold: true, color: ACCENT, size: 16, font: "Calibri" })] }),
+    new Paragraph({ children: [new TextRun({ text: settings.firmName || settings.consultantName || "[Firm / Consultant Name]", bold: true, size: 22, color: NAVY, font: "Calibri" })] }),
     new Paragraph({
       spacing: { after: 200 },
       children: [
@@ -3588,7 +3699,7 @@ async function generateProjectWord(project, output, settings) {
     ...activeChapters.map(
       (c, i) => new Paragraph({
         spacing: { before: 40, after: 40 },
-        children: [new TextRun({ text: `${i + 1}. ${c.title}`, size: 19, color: NAVY2, font: "Calibri" })]
+        children: [new TextRun({ text: `${i + 1}. ${c.title}`, size: 19, color: NAVY, font: "Calibri" })]
       })
     ),
     new Paragraph({ children: [new PageBreak()] })
@@ -3637,12 +3748,75 @@ async function generateProjectWord(project, output, settings) {
       rows.push({ cells: ["Total Assured Means of Finance", "Excludes anticipated subsidy", money(output.totalAssuredMeansOfFinance)], ...{ style: "total" } });
       children.push(makeTable(["Source", "Details", `Amount (${scaleLabel})`], rows, 2));
     }
+    if (ch.sectionKey === "machinery_equipment" && output.depreciationSchedule.length > 0) {
+      const dep = output.depreciationSchedule;
+      children.push(makeSubHeading(`Fixed Assets & Depreciation Schedule (${scaleLabel})`));
+      children.push(
+        makeTable(
+          ["Particulars", ...projYearCols],
+          [
+            { cells: ["Opening Gross Block", ...dep.map((d) => money(d.openingGrossBlock))] },
+            { cells: ["Additions during Year", ...dep.map((d) => money(d.additions))] },
+            { cells: ["Disposals", ...dep.map((d) => money(d.disposals))] },
+            { cells: ["Closing Gross Block", ...dep.map((d) => money(d.closingGrossBlock))], style: "subtotal" },
+            { cells: ["Depreciation for Year", ...dep.map((d) => money(d.totalDepreciation))] },
+            { cells: ["Closing Accumulated Dep.", ...dep.map((d) => money(d.closingAccumulatedDep))] },
+            { cells: ["Closing Net Fixed Assets", ...dep.map((d) => money(d.closingNetBlock))], style: "total" }
+          ],
+          1
+        )
+      );
+    }
+    if (ch.sectionKey === "financial_performance") {
+      if (output.historicalPL.length > 0) {
+        const hCols = output.historicalPL.map((h) => `${h.fyLabel} (${h.status === "PROVISIONAL" ? "Provisional" : "Actual"})`);
+        children.push(makeSubHeading(`Historical Profit & Loss Account (${scaleLabel})`));
+        children.push(
+          makeTable(
+            ["Particulars", ...hCols],
+            [
+              { cells: ["Total Revenue", ...output.historicalPL.map((h) => money(h.data.totalRevenue))] },
+              { cells: ["Direct Costs / COGS", ...output.historicalPL.map((h) => money(h.data.totalDirectCost))] },
+              { cells: ["Gross Profit", ...output.historicalPL.map((h) => money(h.data.grossProfit))], style: "subtotal" },
+              { cells: ["Operating Expenses", ...output.historicalPL.map((h) => money(h.data.totalOperatingExpenses))] },
+              { cells: ["EBITDA", ...output.historicalPL.map((h) => money(h.data.ebitda))], style: "subtotal" },
+              { cells: ["Depreciation", ...output.historicalPL.map((h) => money(h.data.depreciation))] },
+              { cells: ["Interest", ...output.historicalPL.map((h) => money(h.data.interest))] },
+              { cells: ["Profit Before Tax", ...output.historicalPL.map((h) => money(h.data.pbt))] },
+              { cells: ["Income Tax", ...output.historicalPL.map((h) => money(h.data.incomeTax))] },
+              { cells: ["Profit After Tax (PAT)", ...output.historicalPL.map((h) => money(h.data.pat))], style: "total" }
+            ],
+            1
+          )
+        );
+      }
+      if (output.historicalBS.length > 0) {
+        const hCols = output.historicalBS.map((h) => `${h.fyLabel} (${h.status === "PROVISIONAL" ? "Provisional" : "Actual"})`);
+        children.push(makeSubHeading(`Historical Balance Sheet (${scaleLabel})`));
+        children.push(
+          makeTable(
+            ["Particulars", ...hCols],
+            [
+              { cells: ["Total Equity", ...output.historicalBS.map((h) => money(h.data.totalEquity))] },
+              { cells: ["Non-Current Liabilities", ...output.historicalBS.map((h) => money(h.data.totalNonCurrentLiabilities))] },
+              { cells: ["Current Liabilities", ...output.historicalBS.map((h) => money(h.data.totalCurrentLiabilities))] },
+              { cells: ["Total Equity & Liabilities", ...output.historicalBS.map((h) => money(h.data.totalEquityAndLiabilities))], style: "total" },
+              { cells: ["Non-Current Assets", ...output.historicalBS.map((h) => money(h.data.totalNonCurrentAssets))] },
+              { cells: ["Current Assets", ...output.historicalBS.map((h) => money(h.data.totalCurrentAssets))] },
+              { cells: ["Total Assets", ...output.historicalBS.map((h) => money(h.data.totalAssets))], style: "total" },
+              { cells: ["Balance Check (A \u2212 E&L)", ...output.historicalBS.map((h) => money(h.data.difference))], style: "subtotal" }
+            ],
+            1
+          )
+        );
+      }
+    }
     if (ch.sectionKey === "financial_projections") {
       const pl = output.projectedPL;
       children.push(makeSubHeading(`Projected Profit & Loss Account (${scaleLabel})`));
       children.push(
         makeTable(
-          ["Particulars", ...output.fyLabels],
+          ["Particulars", ...projYearCols],
           [
             { cells: ["Revenue from Operations", ...pl.map((y) => money(y.revenueFromOperations))] },
             { cells: ["Other Income", ...pl.map((y) => money(y.otherIncome))] },
@@ -3653,8 +3827,9 @@ async function generateProjectWord(project, output, settings) {
             { cells: ["Other Operating Expenses", ...pl.map((y) => money(y.otherOperatingExpenses))] },
             { cells: ["EBITDA", ...pl.map((y) => money(y.ebitda))], style: "subtotal" },
             { cells: ["Depreciation", ...pl.map((y) => money(y.depreciation))] },
+            { cells: ["Pre-operative Amortisation", ...pl.map((y) => money(y.preliminaryAmortisation))] },
             { cells: ["EBIT", ...pl.map((y) => money(y.ebit))] },
-            { cells: ["Finance Costs", ...pl.map((y) => money(y.totalFinanceCosts))] },
+            { cells: ["Finance Costs (TL + WC)", ...pl.map((y) => money(y.totalFinanceCosts))] },
             { cells: ["Profit Before Tax", ...pl.map((y) => money(y.pbt))] },
             { cells: ["Income Tax", ...pl.map((y) => money(y.incomeTax))] },
             { cells: ["Profit After Tax (PAT)", ...pl.map((y) => money(y.pat))], style: "total" }
@@ -3666,14 +3841,17 @@ async function generateProjectWord(project, output, settings) {
       children.push(makeSubHeading(`Projected Balance Sheet (${scaleLabel})`));
       children.push(
         makeTable(
-          ["Equity & Liabilities", ...output.fyLabels],
+          ["Equity & Liabilities", ...projYearCols],
           [
             { cells: ["Share / Proprietor Capital", ...bs.map((y) => money(y.shareCapital + y.additionalCapitalCumulative))] },
             { cells: ["Reserves & Surplus", ...bs.map((y) => money(y.reservesAndSurplus))] },
             { cells: ["Total Equity", ...bs.map((y) => money(y.totalEquity))], style: "subtotal" },
             { cells: ["Term Loans", ...bs.map((y) => money(y.termLoansClosing))] },
+            { cells: ["Unsecured Loans & Subsidy", ...bs.map((y) => money(y.unsecuredLoans + y.subsidyReserve))] },
+            { cells: ["Other Non-Current Liab.", ...bs.map((y) => money(y.otherNonCurrentLiabilities))] },
             { cells: ["Working Capital Borrowings", ...bs.map((y) => money(y.workingCapitalBorrowings))] },
             { cells: ["Trade Creditors", ...bs.map((y) => money(y.tradeCreditors))] },
+            { cells: ["Other Current Liabilities", ...bs.map((y) => money(y.otherCurrentLiabilities))] },
             { cells: ["Total Equity & Liabilities", ...bs.map((y) => money(y.totalEquityAndLiabilities))], style: "total" }
           ],
           1
@@ -3681,13 +3859,17 @@ async function generateProjectWord(project, output, settings) {
       );
       children.push(
         makeTable(
-          ["Assets", ...output.fyLabels],
+          ["Assets", ...projYearCols],
           [
-            { cells: ["Net Fixed Assets", ...bs.map((y) => money(y.netFixedAssets))] },
+            { cells: ["Gross Fixed Assets", ...bs.map((y) => money(y.grossFixedAssets))] },
+            { cells: ["Less: Accum. Depreciation", ...bs.map((y) => money(y.accumulatedDepreciation))] },
+            { cells: ["Net Fixed Assets", ...bs.map((y) => money(y.netFixedAssets))], style: "subtotal" },
+            { cells: ["Investments", ...bs.map((y) => money(y.investments))] },
             { cells: ["Unamortised Pre-op Expenses", ...bs.map((y) => money(y.preliminaryExpensesClosing))] },
             { cells: ["Inventory", ...bs.map((y) => money(y.inventory))] },
             { cells: ["Trade Receivables", ...bs.map((y) => money(y.tradeReceivables))] },
             { cells: ["Cash & Bank Balances", ...bs.map((y) => money(y.cashAndBank))] },
+            { cells: ["Loans, Adv. & Other CA", ...bs.map((y) => money(y.loansAndAdvances + y.otherCurrentAssets))] },
             { cells: ["Total Assets", ...bs.map((y) => money(y.totalAssets))], style: "total" },
             { cells: ["Balance Check (A \u2212 E&L)", ...bs.map((y) => money(y.difference))], style: "subtotal" }
           ],
@@ -3698,7 +3880,7 @@ async function generateProjectWord(project, output, settings) {
     if (ch.sectionKey === "loan_repayment" && output.loanSchedulesByYear.length > 0) {
       children.push(
         makeTable(
-          ["Facility", "FY", "Opening", "Interest", "Principal", "Total Service", "Closing"],
+          ["Facility", "FY (Projected)", "Opening", "Interest", "Principal", "Total Service", "Closing"],
           output.loanSchedulesByYear.map((r) => ({
             cells: [
               r.loanName,
@@ -3717,7 +3899,7 @@ async function generateProjectWord(project, output, settings) {
     if (ch.sectionKey === "dscr_analysis") {
       children.push(
         makeTable(
-          ["Particulars", ...output.fyLabels],
+          ["Particulars", ...projYearCols],
           [
             { cells: ["Profit After Tax", ...output.dscrSchedule.map((d) => money(d.pat))] },
             { cells: ["Add: Depreciation", ...output.dscrSchedule.map((d) => money(d.depreciation))] },
@@ -3737,11 +3919,11 @@ async function generateProjectWord(project, output, settings) {
   children.push(
     new Paragraph({
       spacing: { before: 400, after: 120 },
-      children: [new TextRun({ text: `For ${settings.firmName || settings.consultantName || "Preparing Professional"}`, size: 19, color: NAVY2, font: "Calibri" })]
+      children: [new TextRun({ text: `For ${settings.firmName || settings.consultantName || "Preparing Professional"}`, size: 19, color: NAVY, font: "Calibri" })]
     }),
     new Paragraph({
       spacing: { before: 300 },
-      children: [new TextRun({ text: "Signature: __________________________", bold: true, size: 19, color: NAVY2, font: "Calibri" })]
+      children: [new TextRun({ text: "Signature: __________________________", bold: true, size: 19, color: NAVY, font: "Calibri" })]
     })
   );
   const doc = new Document({
@@ -4012,7 +4194,8 @@ async function startServer() {
       }
       const settings = getSettings();
       const output = runFinancialEngine(project);
-      const buffer = await generateProjectPDF(project, output, settings);
+      const themeId = typeof req.query.theme === "string" ? req.query.theme : void 0;
+      const buffer = await generateProjectPDF(project, output, settings, themeId);
       const fname = `${sanitizeDownloadName(project.business.name || project.title)}_Project_Report.pdf`;
       res.setHeader("Content-Type", "application/pdf");
       res.setHeader("Content-Disposition", `attachment; filename="${fname}"`);
@@ -4031,7 +4214,8 @@ async function startServer() {
       }
       const settings = getSettings();
       const output = runFinancialEngine(project);
-      const buffer = await generateProjectExcel(project, output, settings);
+      const themeId = typeof req.query.theme === "string" ? req.query.theme : void 0;
+      const buffer = await generateProjectExcel(project, output, settings, themeId);
       const fname = `${sanitizeDownloadName(project.business.name || project.title)}_Financial_Model.xlsx`;
       res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
       res.setHeader("Content-Disposition", `attachment; filename="${fname}"`);
@@ -4050,7 +4234,8 @@ async function startServer() {
       }
       const settings = getSettings();
       const output = runFinancialEngine(project);
-      const buffer = await generateProjectWord(project, output, settings);
+      const themeId = typeof req.query.theme === "string" ? req.query.theme : void 0;
+      const buffer = await generateProjectWord(project, output, settings, themeId);
       const fname = `${sanitizeDownloadName(project.business.name || project.title)}_Project_Report.docx`;
       res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
       res.setHeader("Content-Disposition", `attachment; filename="${fname}"`);

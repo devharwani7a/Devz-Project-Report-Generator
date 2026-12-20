@@ -106,7 +106,10 @@ export function ProjectionsStep({ project, output, scale, onChange }: Props) {
                   <tr>
                     <th className="w-64 py-2.5 pl-2 pr-3 font-semibold">Particulars</th>
                     {output.fyLabels.map((lbl) => (
-                      <th key={lbl} className="py-2.5 px-2 text-right font-semibold">{lbl}</th>
+                      <th key={lbl} className="py-2.5 px-2 text-right font-semibold">
+                        <span>{lbl}</span>
+                        <span className="block text-[9px] font-medium uppercase tracking-wide text-[#1B4332]">Projected</span>
+                      </th>
                     ))}
                   </tr>
                 </thead>
@@ -277,7 +280,10 @@ export function ProjectionsStep({ project, output, scale, onChange }: Props) {
                   <tr>
                     <th className="w-64 py-2.5 pl-2 pr-3 font-semibold">Equity &amp; Liabilities</th>
                     {output.fyLabels.map((lbl) => (
-                      <th key={lbl} className="py-2.5 px-2 text-right font-semibold">{lbl}</th>
+                      <th key={lbl} className="py-2.5 px-2 text-right font-semibold">
+                        <span>{lbl}</span>
+                        <span className="block text-[9px] font-medium uppercase tracking-wide text-[#1B4332]">Projected</span>
+                      </th>
                     ))}
                   </tr>
                 </thead>
@@ -358,7 +364,10 @@ export function ProjectionsStep({ project, output, scale, onChange }: Props) {
                   <tr>
                     <th className="w-64 py-2.5 pl-2 pr-3 font-semibold">Assets</th>
                     {output.fyLabels.map((lbl) => (
-                      <th key={lbl} className="py-2.5 px-2 text-right font-semibold">{lbl}</th>
+                      <th key={lbl} className="py-2.5 px-2 text-right font-semibold">
+                        <span>{lbl}</span>
+                        <span className="block text-[9px] font-medium uppercase tracking-wide text-[#1B4332]">Projected</span>
+                      </th>
                     ))}
                   </tr>
                 </thead>
@@ -420,7 +429,7 @@ export function ProjectionsStep({ project, output, scale, onChange }: Props) {
                     ))}
                   </tr>
                   <tr>
-                    <td className="py-1.5 pl-2 pr-3">Labelled Manual Adjustment (Actual ₹)</td>
+                    <td className="py-1.5 pl-2 pr-3">Labelled Manual Adjustment (Exact ₹)</td>
                     {output.projectedBS.map((y, yi) => (
                       <td key={y.financialYear} className="py-1 px-1">
                         <input
@@ -486,7 +495,10 @@ export function ProjectionsStep({ project, output, scale, onChange }: Props) {
                 <tr>
                   <th className="w-60 py-2.5 pl-2 pr-3 font-semibold">Particulars</th>
                   {output.fyLabels.map((lbl) => (
-                    <th key={lbl} className="py-2.5 px-2 text-right font-semibold">{lbl}</th>
+                    <th key={lbl} className="py-2.5 px-2 text-right font-semibold">
+                      <span>{lbl}</span>
+                      <span className="block text-[9px] font-medium uppercase tracking-wide text-[#1B4332]">Projected</span>
+                    </th>
                   ))}
                 </tr>
               </thead>
@@ -642,7 +654,10 @@ export function ProjectionsStep({ project, output, scale, onChange }: Props) {
                   <tr>
                     <th className="w-64 py-2.5 pl-2 pr-3 font-semibold">Workings</th>
                     {output.fyLabels.map((lbl) => (
-                      <th key={lbl} className="py-2.5 px-2 text-right font-semibold">{lbl}</th>
+                      <th key={lbl} className="py-2.5 px-2 text-right font-semibold">
+                        <span>{lbl}</span>
+                        <span className="block text-[9px] font-medium uppercase tracking-wide text-[#1B4332]">Projected</span>
+                      </th>
                     ))}
                   </tr>
                 </thead>

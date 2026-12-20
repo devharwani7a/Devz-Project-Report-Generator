@@ -29,6 +29,7 @@ import type { ProjectSummary } from '../lib/db/sqlite';
 import { api, type DashboardData } from './api/client';
 import { ProjectWorkspace } from './components/ProjectWorkspace';
 import { SettingsView } from './components/SettingsView';
+import { DeveloperAttribution } from './components/DeveloperAttribution';
 import { ConfirmDialog, Field, InlineNotice, Panel, btnDanger, btnPrimary, btnSecondary, inputCls } from './components/ui/Controls';
 
 type NavView = 'dashboard' | 'businesses' | 'projects' | 'templates' | 'settings';
@@ -614,6 +615,8 @@ export default function App() {
             ) : null}
           </div>
         </main>
+
+        <DeveloperAttribution />
       </div>
 
       {/* New Project Report Modal */}

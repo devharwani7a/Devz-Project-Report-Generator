@@ -196,7 +196,7 @@ export function HistoricalFinancialsStep({ project, scale, onChange }: Props) {
     <div className="space-y-5">
       <Panel
         title="Historical Financial Statements (Actual & Provisional)"
-        description="Enter values in Actual INR (₹). Clearly distinguish completed Actual years from Provisional current-year figures."
+        description="Enter values in Exact INR (₹). Clearly distinguish completed Actual years from Provisional current-year figures."
         actions={
           years.length > 0 && (
             <button type="button" onClick={applyLatestRevenueAsBase} className={btnSecondary}>

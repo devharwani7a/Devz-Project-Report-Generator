@@ -17,6 +17,7 @@ import { HistoricalFinancialsStep } from './steps/HistoricalFinancialsStep';
 import { AssumptionsStep } from './steps/AssumptionsStep';
 import { ProjectionsStep } from './steps/ProjectionsStep';
 import { GenerateReportStep, ReviewAndValidationStep } from './steps/ReviewAndExportSteps';
+import { DeveloperAttribution } from './DeveloperAttribution';
 import { btnPrimary, btnSecondary } from './ui/Controls';
 
 interface StepDef {
@@ -341,6 +342,8 @@ export function ProjectWorkspace({
           </div>
         </main>
       </div>
+
+      <DeveloperAttribution compact />
 
       {/* Audit Log Drawer Modal */}
       {auditOpen && (

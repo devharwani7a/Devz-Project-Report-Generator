@@ -53,7 +53,7 @@ A 100% deterministic, rule-based, local-first web application for Chartered Acco
 ## Financial Conventions
 
 - **Indian Financial Years**: April–March convention (`FY 2026-27` = 1 April 2026 to 31 March 2027).
-- **Indian Number Formatting**: All values are stored in exact INR; rounding occurs strictly at display/export time (`Actual ₹`, `₹ in Thousands`, `₹ in Lakhs`, `₹ in Crores`).
+- **Indian Number Formatting**: All values are stored in exact INR; rounding occurs strictly at display/export time (`Exact ₹`, `₹ in Thousands`, `₹ in Lakhs`, `₹ in Crores`).
 - **Project Cost = Means of Finance**: Anticipated subsidies are separated and excluded from assured means of finance.
 - **Balance Sheet Integrity**: Derived via exact double-entry roll-forward. The engine never silently inserts a balancing plug into cash, reserves, or creditors. Any manual override or mismatch displays the exact difference and probable causes.
 - **DSCR Formula**: `(Profit After Tax + Depreciation + Interest on Term Loans) ÷ (Principal Repayment + Interest on Term Loans)`. Average DSCR excludes years with zero debt servicing.
@@ -74,3 +74,10 @@ Navigate to **Settings → Local Backup & Restore** to export a complete portabl
 - `lib/document-generation/{pdf,excel,word}.ts` — Server-side document generators.
 - `server.ts` — Express REST API & Vite server entry point.
 - `src/` — React desktop workbench UI.
+
+## Attribution
+
+Developed by **Dev Harwani**
+- Phone: [+91 95293 96423](tel:+919529396423)
+- Email: [devharwani7a@gmail.com](mailto:devharwani7a@gmail.com)
+

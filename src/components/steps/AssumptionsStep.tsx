@@ -188,7 +188,7 @@ export function AssumptionsStep({ project, output, scale, onChange }: Props) {
               </select>
             </Field>
             <Field
-              label="Base-Year Turnover (Actual ₹)"
+              label="Base-Year Turnover (Exact ₹)"
               hint={
                 a.revenueBaseSource === 'HISTORICAL'
                   ? 'Prepopulated from latest historical statement.'
@@ -234,7 +234,7 @@ export function AssumptionsStep({ project, output, scale, onChange }: Props) {
                 </tr>
                 <tr>
                   <td className="py-2 pr-2 text-[#334155]">
-                    Manual Revenue Override (Actual ₹)
+                    Manual Revenue Override (Exact ₹)
                     <span className="block text-[10px] text-[#64748B]">Leave blank to use formula</span>
                   </td>
                   {years.map((y, yi) => (
@@ -255,7 +255,7 @@ export function AssumptionsStep({ project, output, scale, onChange }: Props) {
                   ))}
                 </tr>
                 <tr>
-                  <td className="py-2 pr-2 text-[#334155]">Other Income (Actual ₹)</td>
+                  <td className="py-2 pr-2 text-[#334155]">Other Income (Exact ₹)</td>
                   {years.map((y, yi) => (
                     <td key={y} className="py-1.5 px-2">
                       <input
@@ -576,7 +576,7 @@ export function AssumptionsStep({ project, output, scale, onChange }: Props) {
                     <Field label="Loan Name" className="md:col-span-2">
                       <input className={inputCls} value={ln.name} onChange={(e) => updateLoan(idx, { name: e.target.value })} />
                     </Field>
-                    <Field label="Loan Amount (Actual ₹)">
+                    <Field label="Loan Amount (Exact ₹)">
                       <input type="number" min={0} className={numInputCls} value={ln.amount} onChange={(e) => updateLoan(idx, { amount: parseNum(e.target.value) })} />
                     </Field>
                     <Field label="Annual Interest Rate (%)">
@@ -709,7 +709,7 @@ export function AssumptionsStep({ project, output, scale, onChange }: Props) {
                 onChange={(e) => setA({ workingCapital: { ...a.workingCapital, creditorDays: parseNum(e.target.value) } })}
               />
             </Field>
-            <Field label="Working Capital Limit (Actual ₹)">
+            <Field label="Working Capital Limit (Exact ₹)">
               <input
                 type="number"
                 min={0}
@@ -819,7 +819,7 @@ export function AssumptionsStep({ project, output, scale, onChange }: Props) {
                   ))}
                 </tr>
                 <tr>
-                  <td className="py-2 pr-2 text-[#334155]">Tax Override (Actual ₹, optional)</td>
+                  <td className="py-2 pr-2 text-[#334155]">Tax Override (Exact ₹, optional)</td>
                   {years.map((y, yi) => (
                     <td key={y} className="py-1.5 px-2">
                       <input

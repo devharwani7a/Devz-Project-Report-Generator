@@ -90,7 +90,7 @@ export function getScaleLabel(scale: CurrencyScale): string {
       return '₹ in Crores';
     case 'RUPEES':
     default:
-      return 'Actual ₹';
+      return 'Exact ₹';
   }
 }
 

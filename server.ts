@@ -298,7 +298,8 @@ async function startServer() {
       }
       const settings = getSettings();
       const output = runFinancialEngine(project);
-      const buffer = await generateProjectPDF(project, output, settings);
+      const themeId = typeof req.query.theme === 'string' ? req.query.theme : undefined;
+      const buffer = await generateProjectPDF(project, output, settings, themeId);
       const fname = `${sanitizeDownloadName(project.business.name || project.title)}_Project_Report.pdf`;
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `attachment; filename="${fname}"`);
@@ -318,7 +319,8 @@ async function startServer() {
       }
       const settings = getSettings();
       const output = runFinancialEngine(project);
-      const buffer = await generateProjectExcel(project, output, settings);
+      const themeId = typeof req.query.theme === 'string' ? req.query.theme : undefined;
+      const buffer = await generateProjectExcel(project, output, settings, themeId);
       const fname = `${sanitizeDownloadName(project.business.name || project.title)}_Financial_Model.xlsx`;
       res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       res.setHeader('Content-Disposition', `attachment; filename="${fname}"`);
@@ -338,7 +340,8 @@ async function startServer() {
       }
       const settings = getSettings();
       const output = runFinancialEngine(project);
-      const buffer = await generateProjectWord(project, output, settings);
+      const themeId = typeof req.query.theme === 'string' ? req.query.theme : undefined;
+      const buffer = await generateProjectWord(project, output, settings, themeId);
       const fname = `${sanitizeDownloadName(project.business.name || project.title)}_Project_Report.docx`;
       res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
       res.setHeader('Content-Disposition', `attachment; filename="${fname}"`);

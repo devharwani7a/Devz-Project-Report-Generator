@@ -1,11 +1,13 @@
 import ExcelJS from 'exceljs';
 import type { AppSettings, ProjectReportData, ProjectionOutput } from '../types';
+import { hexNoHash, resolveReportTheme } from '../formatting/themes';
 import { CONSTITUTION_LABELS, PROPOSAL_NATURE_LABELS, SECTOR_TEMPLATES } from '../templates/sectors';
 
-const HDR_FILL: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF111B2B' } };
-const SUB_FILL: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEBF2EE' } };
 const INPUT_FILL: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFBEB' } };
-const TOTAL_FILL: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9E5DE' } };
+let HDR_FILL: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF111B2B' } };
+let SUB_FILL: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEBF2EE' } };
+let TOTAL_FILL: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9E5DE' } };
+let TITLE_ARGB = 'FF1B4332';
 const THIN_BORDER: Partial<ExcelJS.Borders> = {
   top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
   left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
@@ -80,7 +82,7 @@ function addSheetTitle(ws: ExcelJS.Worksheet, title: string, subtitle: string, s
   ws.mergeCells(1, 1, 1, spanCols);
   const t = ws.getCell(1, 1);
   t.value = title;
-  t.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FF1B4332' } };
+  t.font = { name: 'Calibri', size: 13, bold: true, color: { argb: TITLE_ARGB } };
   ws.mergeCells(2, 1, 2, spanCols);
   const s = ws.getCell(2, 1);
   s.value = subtitle;
@@ -92,18 +94,25 @@ function addSheetTitle(ws: ExcelJS.Worksheet, title: string, subtitle: string, s
 export async function generateProjectExcel(
   project: ProjectReportData,
   output: ProjectionOutput,
-  settings: AppSettings
+  settings: AppSettings,
+  themeId?: string
 ): Promise<Buffer> {
+  const theme = resolveReportTheme(themeId);
+  HDR_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: `FF${hexNoHash(theme.headerBg)}` } };
+  SUB_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: `FF${hexNoHash(theme.subBg)}` } };
+  TOTAL_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: `FF${hexNoHash(theme.totalBg)}` } };
+  TITLE_ARGB = `FF${hexNoHash(theme.accent)}`;
+
   const wb = new ExcelJS.Workbook();
   wb.creator = settings.consultantName || settings.firmName || 'ArthaReport';
   wb.created = new Date();
 
   const n = output.years.length;
-  const fyHeaders = output.fyLabels;
+  const fyHeaders = output.fyLabels.map((l) => `${l} (Proj.)`);
 
   // 1. Project Information
   const wsInfo = wb.addWorksheet('Project Information');
-  addSheetTitle(wsInfo, project.title, 'Indian Business Project Report — Amounts stored in Actual INR', 2);
+  addSheetTitle(wsInfo, project.title, 'Indian Business Project Report — Amounts stored in Exact INR', 2);
   wsInfo.columns = [{ width: 32 }, { width: 58 }];
   const infoPairs: Array<[string, string | number]> = [
     ['Enterprise Name', project.business.name],
@@ -164,7 +173,7 @@ export async function generateProjectExcel(
 
   // 3. Project Cost (with live SUM formula)
   const wsCost = wb.addWorksheet('Project Cost');
-  addSheetTitle(wsCost, 'Project Cost Estimate', 'All figures in Actual INR (Yellow = Input cells, Green = Formula totals)', 4);
+  addSheetTitle(wsCost, 'Project Cost Estimate', 'All figures in Exact INR (Yellow = Input cells, Tinted = Formula totals)', 4);
   wsCost.columns = [{ width: 26 }, { width: 20 }, { width: 34 }, { width: 20 }];
   styleHeaderRow(wsCost.addRow(['Category', 'Sub-Category', 'Description', 'Amount (₹)']), 4);
   const costStart = 4;
@@ -302,7 +311,7 @@ export async function generateProjectExcel(
 
   // 8. Depreciation Schedule
   const wsDep = wb.addWorksheet('Depreciation Schedule');
-  addSheetTitle(wsDep, 'Fixed Assets & Depreciation Schedule', 'All amounts in Actual INR', 1 + n);
+  addSheetTitle(wsDep, 'Fixed Assets & Depreciation Schedule', 'All amounts in Exact INR (Projected years)', 1 + n);
   wsDep.columns = [{ width: 30 }, ...fyHeaders.map(() => ({ width: 18 }))];
   styleHeaderRow(wsDep.addRow(['Particulars', ...fyHeaders]), 1 + n);
   const ds = output.depreciationSchedule;

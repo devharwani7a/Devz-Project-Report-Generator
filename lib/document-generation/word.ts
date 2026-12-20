@@ -18,13 +18,10 @@ import {
 } from 'docx';
 import type { AppSettings, ProjectReportData, ProjectionOutput } from '../types';
 import { formatDSCR, formatINR, formatPercent, getScaleLabel } from '../formatting/indian';
+import { hexNoHash, resolveReportTheme } from '../formatting/themes';
 import { CONSTITUTION_LABELS, PROPOSAL_NATURE_LABELS, SECTOR_TEMPLATES } from '../templates/sectors';
 
-const NAVY = '111B2B';
-const ACCENT = '1B4332';
 const MUTED = '526071';
-const SUB_BG = 'EBF2EE';
-const HDR_BG = '111B2B';
 const ALT_BG = 'F4F6F8';
 const BORDER_COLOR = 'CBD5E1';
 
@@ -35,107 +32,118 @@ const CELL_BORDER = {
   right: { style: BorderStyle.SINGLE, size: 4, color: BORDER_COLOR },
 };
 
-function makeTable(
-  headers: string[],
-  rows: Array<{ cells: string[]; style?: 'normal' | 'subtotal' | 'total' }>,
-  rightAlignFrom = 1
-): Table {
-  const headerRow = new TableRow({
-    tableHeader: true,
-    children: headers.map(
-      (h, i) =>
-        new TableCell({
-          shading: { fill: HDR_BG, type: ShadingType.CLEAR },
-          borders: CELL_BORDER,
-          children: [
-            new Paragraph({
-              alignment: i >= rightAlignFrom ? AlignmentType.RIGHT : AlignmentType.LEFT,
-              spacing: { before: 60, after: 60 },
-              children: [new TextRun({ text: h, bold: true, color: 'FFFFFF', size: 17, font: 'Calibri' })],
-            }),
-          ],
-        })
-    ),
-  });
-
-  const bodyRows = rows.map(
-    (r, rIdx) =>
-      new TableRow({
-        children: r.cells.map(
-          (val, i) =>
-            new TableCell({
-              shading:
-                r.style === 'total' || r.style === 'subtotal'
-                  ? { fill: SUB_BG, type: ShadingType.CLEAR }
-                  : rIdx % 2 === 1
-                    ? { fill: ALT_BG, type: ShadingType.CLEAR }
-                    : undefined,
-              borders: CELL_BORDER,
-              children: [
-                new Paragraph({
-                  alignment: i >= rightAlignFrom ? AlignmentType.RIGHT : AlignmentType.LEFT,
-                  spacing: { before: 45, after: 45 },
-                  children: [
-                    new TextRun({
-                      text: val,
-                      bold: r.style === 'total' || r.style === 'subtotal',
-                      color: NAVY,
-                      size: 16,
-                      font: 'Calibri',
-                    }),
-                  ],
-                }),
-              ],
-            })
-        ),
-      })
-  );
-
-  return new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
-    rows: [headerRow, ...bodyRows],
-  });
-}
-
-function makeHeading(num: string, title: string): Paragraph {
-  return new Paragraph({
-    heading: HeadingLevel.HEADING_1,
-    spacing: { before: 280, after: 120 },
-    border: { bottom: { color: ACCENT, size: 8, style: BorderStyle.SINGLE, space: 4 } },
-    children: [new TextRun({ text: `${num} ${title}`, bold: true, color: ACCENT, size: 26, font: 'Georgia' })],
-  });
-}
-
-function makeSubHeading(text: string): Paragraph {
-  return new Paragraph({
-    heading: HeadingLevel.HEADING_2,
-    spacing: { before: 180, after: 80 },
-    children: [new TextRun({ text, bold: true, color: NAVY, size: 20, font: 'Calibri' })],
-  });
-}
-
-function makeBody(text: string): Paragraph[] {
-  return text
-    .split(/\n+/)
-    .filter((p) => p.trim())
-    .map(
-      (p) =>
-        new Paragraph({
-          alignment: AlignmentType.JUSTIFIED,
-          spacing: { before: 40, after: 80, line: 276 },
-          children: [new TextRun({ text: p.trim(), color: NAVY, size: 19, font: 'Calibri' })],
-        })
-    );
-}
-
 export async function generateProjectWord(
   project: ProjectReportData,
   output: ProjectionOutput,
-  settings: AppSettings
+  settings: AppSettings,
+  themeId?: string
 ): Promise<Buffer> {
+  const theme = resolveReportTheme(themeId);
+  const NAVY = hexNoHash(theme.headerBg);
+  const ACCENT = hexNoHash(theme.accent);
+  const SUB_BG = hexNoHash(theme.subBg);
+  const TOTAL_BG = hexNoHash(theme.totalBg);
+  const HDR_BG = NAVY;
+
+  function makeTable(
+    headers: string[],
+    rows: Array<{ cells: string[]; style?: 'normal' | 'subtotal' | 'total' }>,
+    rightAlignFrom = 1
+  ): Table {
+    const headerRow = new TableRow({
+      tableHeader: true,
+      children: headers.map(
+        (h, i) =>
+          new TableCell({
+            shading: { fill: HDR_BG, type: ShadingType.CLEAR },
+            borders: CELL_BORDER,
+            children: [
+              new Paragraph({
+                alignment: i >= rightAlignFrom ? AlignmentType.RIGHT : AlignmentType.LEFT,
+                spacing: { before: 60, after: 60 },
+                children: [new TextRun({ text: h, bold: true, color: 'FFFFFF', size: 16, font: 'Calibri' })],
+              }),
+            ],
+          })
+      ),
+    });
+
+    const bodyRows = rows.map(
+      (r, rIdx) =>
+        new TableRow({
+          children: r.cells.map(
+            (val, i) =>
+              new TableCell({
+                shading:
+                  r.style === 'total'
+                    ? { fill: TOTAL_BG, type: ShadingType.CLEAR }
+                    : r.style === 'subtotal'
+                      ? { fill: SUB_BG, type: ShadingType.CLEAR }
+                      : rIdx % 2 === 1
+                        ? { fill: ALT_BG, type: ShadingType.CLEAR }
+                        : undefined,
+                borders: CELL_BORDER,
+                children: [
+                  new Paragraph({
+                    alignment: i >= rightAlignFrom ? AlignmentType.RIGHT : AlignmentType.LEFT,
+                    spacing: { before: 45, after: 45 },
+                    children: [
+                      new TextRun({
+                        text: val,
+                        bold: r.style === 'total' || r.style === 'subtotal',
+                        color: '111B2B',
+                        size: 16,
+                        font: 'Calibri',
+                      }),
+                    ],
+                  }),
+                ],
+              })
+          ),
+        })
+    );
+
+    return new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      rows: [headerRow, ...bodyRows],
+    });
+  }
+
+  function makeHeading(num: string, title: string): Paragraph {
+    return new Paragraph({
+      heading: HeadingLevel.HEADING_1,
+      spacing: { before: 280, after: 120 },
+      border: { bottom: { color: ACCENT, size: 8, style: BorderStyle.SINGLE, space: 4 } },
+      children: [new TextRun({ text: `${num} ${title}`, bold: true, color: ACCENT, size: 26, font: 'Georgia' })],
+    });
+  }
+
+  function makeSubHeading(text: string): Paragraph {
+    return new Paragraph({
+      heading: HeadingLevel.HEADING_2,
+      spacing: { before: 180, after: 80 },
+      children: [new TextRun({ text, bold: true, color: ACCENT, size: 20, font: 'Calibri' })],
+    });
+  }
+
+  function makeBody(text: string): Paragraph[] {
+    return text
+      .split(/\n+/)
+      .filter((p) => p.trim())
+      .map(
+        (p) =>
+          new Paragraph({
+            alignment: AlignmentType.JUSTIFIED,
+            spacing: { before: 40, after: 80, line: 276 },
+            children: [new TextRun({ text: p.trim(), color: '111B2B', size: 19, font: 'Calibri' })],
+          })
+      );
+  }
+
   const scale = settings.defaultCurrencyScale || 'LAKHS';
   const scaleLabel = getScaleLabel(scale);
   const money = (v: number) => formatINR(v, { scale, symbol: '₹', showParensForNegative: true });
+  const projYearCols = output.fyLabels.map((l) => `${l} (Projected)`);
 
   const activeChapters = [...project.narratives]
     .filter((c) => c.included)
@@ -258,12 +266,77 @@ export async function generateProjectWord(
       children.push(makeTable(['Source', 'Details', `Amount (${scaleLabel})`], rows, 2));
     }
 
+    if (ch.sectionKey === 'machinery_equipment' && output.depreciationSchedule.length > 0) {
+      const dep = output.depreciationSchedule;
+      children.push(makeSubHeading(`Fixed Assets & Depreciation Schedule (${scaleLabel})`));
+      children.push(
+        makeTable(
+          ['Particulars', ...projYearCols],
+          [
+            { cells: ['Opening Gross Block', ...dep.map((d) => money(d.openingGrossBlock))] },
+            { cells: ['Additions during Year', ...dep.map((d) => money(d.additions))] },
+            { cells: ['Disposals', ...dep.map((d) => money(d.disposals))] },
+            { cells: ['Closing Gross Block', ...dep.map((d) => money(d.closingGrossBlock))], style: 'subtotal' },
+            { cells: ['Depreciation for Year', ...dep.map((d) => money(d.totalDepreciation))] },
+            { cells: ['Closing Accumulated Dep.', ...dep.map((d) => money(d.closingAccumulatedDep))] },
+            { cells: ['Closing Net Fixed Assets', ...dep.map((d) => money(d.closingNetBlock))], style: 'total' },
+          ],
+          1
+        )
+      );
+    }
+
+    if (ch.sectionKey === 'financial_performance') {
+      if (output.historicalPL.length > 0) {
+        const hCols = output.historicalPL.map((h) => `${h.fyLabel} (${h.status === 'PROVISIONAL' ? 'Provisional' : 'Actual'})`);
+        children.push(makeSubHeading(`Historical Profit & Loss Account (${scaleLabel})`));
+        children.push(
+          makeTable(
+            ['Particulars', ...hCols],
+            [
+              { cells: ['Total Revenue', ...output.historicalPL.map((h) => money(h.data.totalRevenue))] },
+              { cells: ['Direct Costs / COGS', ...output.historicalPL.map((h) => money(h.data.totalDirectCost))] },
+              { cells: ['Gross Profit', ...output.historicalPL.map((h) => money(h.data.grossProfit))], style: 'subtotal' },
+              { cells: ['Operating Expenses', ...output.historicalPL.map((h) => money(h.data.totalOperatingExpenses))] },
+              { cells: ['EBITDA', ...output.historicalPL.map((h) => money(h.data.ebitda))], style: 'subtotal' },
+              { cells: ['Depreciation', ...output.historicalPL.map((h) => money(h.data.depreciation))] },
+              { cells: ['Interest', ...output.historicalPL.map((h) => money(h.data.interest))] },
+              { cells: ['Profit Before Tax', ...output.historicalPL.map((h) => money(h.data.pbt))] },
+              { cells: ['Income Tax', ...output.historicalPL.map((h) => money(h.data.incomeTax))] },
+              { cells: ['Profit After Tax (PAT)', ...output.historicalPL.map((h) => money(h.data.pat))], style: 'total' },
+            ],
+            1
+          )
+        );
+      }
+      if (output.historicalBS.length > 0) {
+        const hCols = output.historicalBS.map((h) => `${h.fyLabel} (${h.status === 'PROVISIONAL' ? 'Provisional' : 'Actual'})`);
+        children.push(makeSubHeading(`Historical Balance Sheet (${scaleLabel})`));
+        children.push(
+          makeTable(
+            ['Particulars', ...hCols],
+            [
+              { cells: ['Total Equity', ...output.historicalBS.map((h) => money(h.data.totalEquity))] },
+              { cells: ['Non-Current Liabilities', ...output.historicalBS.map((h) => money(h.data.totalEquityAndLiabilities - h.data.totalEquity - h.data.totalCurrentLiabilities))] },
+              { cells: ['Current Liabilities', ...output.historicalBS.map((h) => money(h.data.totalCurrentLiabilities))] },
+              { cells: ['Total Equity & Liabilities', ...output.historicalBS.map((h) => money(h.data.totalEquityAndLiabilities))], style: 'total' },
+              { cells: ['Non-Current Assets', ...output.historicalBS.map((h) => money(h.data.totalAssets - h.data.totalCurrentAssets))] },
+              { cells: ['Current Assets', ...output.historicalBS.map((h) => money(h.data.totalCurrentAssets))] },
+              { cells: ['Total Assets', ...output.historicalBS.map((h) => money(h.data.totalAssets))], style: 'total' },
+              { cells: ['Balance Check (A − E&L)', ...output.historicalBS.map((h) => money(h.data.difference))], style: 'subtotal' },
+            ],
+            1
+          )
+        );
+      }
+    }
+
     if (ch.sectionKey === 'financial_projections') {
       const pl = output.projectedPL;
       children.push(makeSubHeading(`Projected Profit & Loss Account (${scaleLabel})`));
       children.push(
         makeTable(
-          ['Particulars', ...output.fyLabels],
+          ['Particulars', ...projYearCols],
           [
             { cells: ['Revenue from Operations', ...pl.map((y) => money(y.revenueFromOperations))] },
             { cells: ['Other Income', ...pl.map((y) => money(y.otherIncome))] },
@@ -274,8 +347,9 @@ export async function generateProjectWord(
             { cells: ['Other Operating Expenses', ...pl.map((y) => money(y.otherOperatingExpenses))] },
             { cells: ['EBITDA', ...pl.map((y) => money(y.ebitda))], style: 'subtotal' },
             { cells: ['Depreciation', ...pl.map((y) => money(y.depreciation))] },
+            { cells: ['Pre-operative Amortisation', ...pl.map((y) => money(y.preliminaryAmortisation))] },
             { cells: ['EBIT', ...pl.map((y) => money(y.ebit))] },
-            { cells: ['Finance Costs', ...pl.map((y) => money(y.totalFinanceCosts))] },
+            { cells: ['Finance Costs (TL + WC)', ...pl.map((y) => money(y.totalFinanceCosts))] },
             { cells: ['Profit Before Tax', ...pl.map((y) => money(y.pbt))] },
             { cells: ['Income Tax', ...pl.map((y) => money(y.incomeTax))] },
             { cells: ['Profit After Tax (PAT)', ...pl.map((y) => money(y.pat))], style: 'total' },
@@ -288,14 +362,17 @@ export async function generateProjectWord(
       children.push(makeSubHeading(`Projected Balance Sheet (${scaleLabel})`));
       children.push(
         makeTable(
-          ['Equity & Liabilities', ...output.fyLabels],
+          ['Equity & Liabilities', ...projYearCols],
           [
             { cells: ['Share / Proprietor Capital', ...bs.map((y) => money(y.shareCapital + y.additionalCapitalCumulative))] },
             { cells: ['Reserves & Surplus', ...bs.map((y) => money(y.reservesAndSurplus))] },
             { cells: ['Total Equity', ...bs.map((y) => money(y.totalEquity))], style: 'subtotal' },
             { cells: ['Term Loans', ...bs.map((y) => money(y.termLoansClosing))] },
+            { cells: ['Unsecured Loans & Subsidy', ...bs.map((y) => money(y.unsecuredLoans + y.subsidyReserve))] },
+            { cells: ['Other Non-Current Liab.', ...bs.map((y) => money(y.otherNonCurrentLiabilities))] },
             { cells: ['Working Capital Borrowings', ...bs.map((y) => money(y.workingCapitalBorrowings))] },
             { cells: ['Trade Creditors', ...bs.map((y) => money(y.tradeCreditors))] },
+            { cells: ['Other Current Liabilities', ...bs.map((y) => money(y.otherCurrentLiabilities))] },
             { cells: ['Total Equity & Liabilities', ...bs.map((y) => money(y.totalEquityAndLiabilities))], style: 'total' },
           ],
           1
@@ -303,13 +380,17 @@ export async function generateProjectWord(
       );
       children.push(
         makeTable(
-          ['Assets', ...output.fyLabels],
+          ['Assets', ...projYearCols],
           [
-            { cells: ['Net Fixed Assets', ...bs.map((y) => money(y.netFixedAssets))] },
+            { cells: ['Gross Fixed Assets', ...bs.map((y) => money(y.grossFixedAssets))] },
+            { cells: ['Less: Accum. Depreciation', ...bs.map((y) => money(y.accumulatedDepreciation))] },
+            { cells: ['Net Fixed Assets', ...bs.map((y) => money(y.netFixedAssets))], style: 'subtotal' },
+            { cells: ['Investments', ...bs.map((y) => money(y.investments))] },
             { cells: ['Unamortised Pre-op Expenses', ...bs.map((y) => money(y.preliminaryExpensesClosing))] },
             { cells: ['Inventory', ...bs.map((y) => money(y.inventory))] },
             { cells: ['Trade Receivables', ...bs.map((y) => money(y.tradeReceivables))] },
             { cells: ['Cash & Bank Balances', ...bs.map((y) => money(y.cashAndBank))] },
+            { cells: ['Loans, Adv. & Other CA', ...bs.map((y) => money(y.loansAndAdvances + y.otherCurrentAssets))] },
             { cells: ['Total Assets', ...bs.map((y) => money(y.totalAssets))], style: 'total' },
             { cells: ['Balance Check (A − E&L)', ...bs.map((y) => money(y.difference))], style: 'subtotal' },
           ],
@@ -321,7 +402,7 @@ export async function generateProjectWord(
     if (ch.sectionKey === 'loan_repayment' && output.loanSchedulesByYear.length > 0) {
       children.push(
         makeTable(
-          ['Facility', 'FY', 'Opening', 'Interest', 'Principal', 'Total Service', 'Closing'],
+          ['Facility', 'FY (Projected)', 'Opening', 'Interest', 'Principal', 'Total Service', 'Closing'],
           output.loanSchedulesByYear.map((r) => ({
             cells: [
               r.loanName,
@@ -341,7 +422,7 @@ export async function generateProjectWord(
     if (ch.sectionKey === 'dscr_analysis') {
       children.push(
         makeTable(
-          ['Particulars', ...output.fyLabels],
+          ['Particulars', ...projYearCols],
           [
             { cells: ['Profit After Tax', ...output.dscrSchedule.map((d) => money(d.pat))] },
             { cells: ['Add: Depreciation', ...output.dscrSchedule.map((d) => money(d.depreciation))] },

@@ -143,7 +143,7 @@ export function SettingsView({
                 value={form.defaultCurrencyScale}
                 onChange={(e) => setForm({ ...form, defaultCurrencyScale: e.target.value as CurrencyScale })}
               >
-                <option value="RUPEES">Actual Rupees (₹1,25,00,000)</option>
+                <option value="RUPEES">Exact Rupees (₹1,25,00,000)</option>
                 <option value="THOUSANDS">₹ in Thousands</option>
                 <option value="LAKHS">₹ in Lakhs</option>
                 <option value="CRORES">₹ in Crores</option>

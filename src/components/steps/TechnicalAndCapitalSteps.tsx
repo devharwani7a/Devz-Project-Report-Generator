@@ -374,7 +374,7 @@ export function ProjectCostStep({ project, output, scale, onChange }: StepProps)
     <div className="space-y-5">
       <Panel
         title="Project Cost Estimate"
-        description="Enter all capital outlay and initial working capital heads in Actual INR (₹). Display scale converts presentation only."
+        description="Enter all capital outlay and initial working capital heads in Exact INR (₹). Display scale converts presentation only."
         actions={
           <button type="button" onClick={addCost} className={btnPrimary}>
             <Plus className="h-3.5 w-3.5" /> Add Cost Head
@@ -393,7 +393,7 @@ export function ProjectCostStep({ project, output, scale, onChange }: StepProps)
                   <th className="w-52 py-2 pr-2 font-medium">Category</th>
                   <th className="w-36 py-2 pr-2 font-medium">Sub-category</th>
                   <th className="py-2 pr-2 font-medium">Description</th>
-                  <th className="w-40 py-2 pr-2 text-right font-medium">Amount (Actual ₹)</th>
+                  <th className="w-40 py-2 pr-2 text-right font-medium">Amount (Exact ₹)</th>
                   <th className="w-12" />
                 </tr>
               </thead>
@@ -539,7 +539,7 @@ export function MeansOfFinanceStep({ project, output, scale, onChange }: StepPro
 
       <Panel
         title="Means of Finance"
-        description="Enter all sources in Actual INR (₹). Anticipated subsidies are tracked separately and not treated as assured funding."
+        description="Enter all sources in Exact INR (₹). Anticipated subsidies are tracked separately and not treated as assured funding."
         actions={
           <button type="button" onClick={addSource} className={btnPrimary}>
             <Plus className="h-3.5 w-3.5" /> Add Source
@@ -558,7 +558,7 @@ export function MeansOfFinanceStep({ project, output, scale, onChange }: StepPro
                   <th className="w-56 py-2 pr-2 font-medium">Source Type</th>
                   <th className="py-2 pr-2 font-medium">Description</th>
                   <th className="w-36 py-2 pr-2 font-medium">Status</th>
-                  <th className="w-40 py-2 pr-2 text-right font-medium">Amount (Actual ₹)</th>
+                  <th className="w-40 py-2 pr-2 text-right font-medium">Amount (Exact ₹)</th>
                   <th className="w-12" />
                 </tr>
               </thead>

@@ -3,15 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { AppSettings, ProjectReportData, ProjectionOutput } from '../types';
 import { formatDSCR, formatINR, formatPercent, getScaleLabel } from '../formatting/indian';
+import { resolveReportTheme } from '../formatting/themes';
 import { CONSTITUTION_LABELS, PROPOSAL_NATURE_LABELS, SECTOR_TEMPLATES } from '../templates/sectors';
 import { safeUploadPath } from '../db/sqlite';
 
-const NAVY = '#111B2B';
-const ACCENT = '#1B4332';
 const MUTED = '#526071';
 const LINE = '#CBD5E1';
 const ALT_BG = '#F4F6F8';
-const SUB_BG = '#EBF2EE';
 const ERR_COLOR = '#B91C1C';
 
 function resolveFontPaths(): { regular: string; bold: string; serif: string; serifBold: string } {
@@ -31,8 +29,14 @@ function resolveFontPaths(): { regular: string; bold: string; serif: string; ser
 export function generateProjectPDF(
   project: ProjectReportData,
   output: ProjectionOutput,
-  settings: AppSettings
+  settings: AppSettings,
+  themeId?: string
 ): Promise<Buffer> {
+  const theme = resolveReportTheme(themeId);
+  const NAVY = theme.headerBg;
+  const ACCENT = theme.accent;
+  const SUB_BG = theme.subBg;
+  const TOTAL_BG = theme.totalBg;
   return new Promise((resolve, reject) => {
     try {
       const fonts = resolveFontPaths();
@@ -130,9 +134,10 @@ export function generateProjectPDF(
         const rowPadX = 4;
         const fontSize = headers.length > 6 ? 6.9 : 7.5;
 
+        const hasMultiLineHeader = headers.some((h) => h.includes('\n'));
         const renderHeaderRow = () => {
           const y = doc.y;
-          const h = 19;
+          const h = hasMultiLineHeader ? 26 : 19;
           doc.rect(leftX, y, contentW, h).fill(NAVY);
           let cx = leftX;
           headers.forEach((hdr, i) => {
@@ -140,10 +145,11 @@ export function generateProjectPDF(
               .font('BodyBold')
               .fontSize(fontSize)
               .fillColor('#FFFFFF')
-              .text(hdr, cx + rowPadX, y + 5, {
+              .text(hdr, cx + rowPadX, y + 4, {
                 width: colWidths[i] - rowPadX * 2,
                 align: i >= rightAlignFrom ? 'right' : 'left',
-                lineBreak: false,
+                lineBreak: hasMultiLineHeader,
+                lineGap: 1,
               });
             cx += colWidths[i];
           });
@@ -170,7 +176,9 @@ export function generateProjectPDF(
           }
 
           const y = doc.y;
-          if (row.style === 'total' || row.style === 'subtotal') {
+          if (row.style === 'total') {
+            doc.rect(leftX, y, contentW, maxH).fill(TOTAL_BG);
+          } else if (row.style === 'subtotal') {
             doc.rect(leftX, y, contentW, maxH).fill(SUB_BG);
           } else if (rIdx % 2 === 1) {
             doc.rect(leftX, y, contentW, maxH).fill(ALT_BG);
@@ -322,7 +330,7 @@ export function generateProjectPDF(
         .sort((a, b) => a.sortOrder - b.sortOrder);
 
       let secNum = 0;
-      const yearCols = output.fyLabels;
+      const yearCols = output.fyLabels.map((l) => `${l}\n(Projected)`);
       const makeYearWidths = (labelW: number, count: number): number[] => {
         const rem = contentW - labelW;
         const per = count > 0 ? rem / count : rem;
@@ -424,25 +432,53 @@ export function generateProjectPDF(
           drawTable(['Source', 'Details', `Amount (${scaleLabel})`], finRows, [160, 210, contentW - 370], 2);
         }
 
-        if (ch.sectionKey === 'financial_performance' && output.historicalPL.length > 0) {
-          const hLabels = output.historicalPL.map((h) => `${h.fyLabel}\n(${h.status})`);
-          drawTable(
-            ['Particulars', ...hLabels],
-            [
-              { cells: ['Total Revenue', ...output.historicalPL.map((h) => money(h.data.totalRevenue))] },
-              { cells: ['Direct Costs / COGS', ...output.historicalPL.map((h) => money(h.data.totalDirectCost))] },
-              { cells: ['Gross Profit', ...output.historicalPL.map((h) => money(h.data.grossProfit))], style: 'subtotal' },
-              { cells: ['Operating Expenses', ...output.historicalPL.map((h) => money(h.data.totalOperatingExpenses))] },
-              { cells: ['EBITDA', ...output.historicalPL.map((h) => money(h.data.ebitda))], style: 'subtotal' },
-              { cells: ['Depreciation', ...output.historicalPL.map((h) => money(h.data.depreciation))] },
-              { cells: ['Interest', ...output.historicalPL.map((h) => money(h.data.interest))] },
-              { cells: ['Profit Before Tax (PBT)', ...output.historicalPL.map((h) => money(h.data.pbt))] },
-              { cells: ['Income Tax', ...output.historicalPL.map((h) => money(h.data.incomeTax))] },
-              { cells: ['Profit After Tax (PAT)', ...output.historicalPL.map((h) => money(h.data.pat))], style: 'total' },
-            ],
-            makeYearWidths(190, hLabels.length),
-            1
-          );
+        if (ch.sectionKey === 'financial_performance' && (output.historicalPL.length > 0 || output.historicalBS.length > 0)) {
+          if (output.historicalPL.length > 0) {
+            const hLabels = output.historicalPL.map((h) => `${h.fyLabel}\n(${h.status === 'PROVISIONAL' ? 'Provisional' : 'Actual'})`);
+            doc.font('BodyBold').fontSize(9).fillColor(NAVY).text(`Historical Profit & Loss Account (${scaleLabel})`, leftX, doc.y);
+            doc.moveDown(0.25);
+            drawTable(
+              ['Particulars', ...hLabels],
+              [
+                { cells: ['Total Revenue', ...output.historicalPL.map((h) => money(h.data.totalRevenue))] },
+                { cells: ['Direct Costs / COGS', ...output.historicalPL.map((h) => money(h.data.totalDirectCost))] },
+                { cells: ['Gross Profit', ...output.historicalPL.map((h) => money(h.data.grossProfit))], style: 'subtotal' },
+                { cells: ['Operating Expenses', ...output.historicalPL.map((h) => money(h.data.totalOperatingExpenses))] },
+                { cells: ['EBITDA', ...output.historicalPL.map((h) => money(h.data.ebitda))], style: 'subtotal' },
+                { cells: ['Depreciation', ...output.historicalPL.map((h) => money(h.data.depreciation))] },
+                { cells: ['Interest', ...output.historicalPL.map((h) => money(h.data.interest))] },
+                { cells: ['Profit Before Tax (PBT)', ...output.historicalPL.map((h) => money(h.data.pbt))] },
+                { cells: ['Income Tax', ...output.historicalPL.map((h) => money(h.data.incomeTax))] },
+                { cells: ['Profit After Tax (PAT)', ...output.historicalPL.map((h) => money(h.data.pat))], style: 'total' },
+              ],
+              makeYearWidths(190, hLabels.length),
+              1
+            );
+          }
+          if (output.historicalBS.length > 0) {
+            const hLabels = output.historicalBS.map((h) => `${h.fyLabel}\n(${h.status === 'PROVISIONAL' ? 'Provisional' : 'Actual'})`);
+            ensureSpace(100);
+            doc.font('BodyBold').fontSize(9).fillColor(NAVY).text(`Historical Balance Sheet (${scaleLabel})`, leftX, doc.y);
+            doc.moveDown(0.25);
+            drawTable(
+              ['Particulars', ...hLabels],
+              [
+                { cells: ['Total Equity', ...output.historicalBS.map((h) => money(h.data.totalEquity))] },
+                { cells: ['Non-Current Liabilities', ...output.historicalBS.map((h) => money(h.data.totalEquityAndLiabilities - h.data.totalEquity - h.data.totalCurrentLiabilities))] },
+                { cells: ['Current Liabilities', ...output.historicalBS.map((h) => money(h.data.totalCurrentLiabilities))] },
+                { cells: ['Total Equity & Liabilities', ...output.historicalBS.map((h) => money(h.data.totalEquityAndLiabilities))], style: 'total' },
+                { cells: ['Non-Current Assets', ...output.historicalBS.map((h) => money(h.data.totalAssets - h.data.totalCurrentAssets))] },
+                { cells: ['Current Assets', ...output.historicalBS.map((h) => money(h.data.totalCurrentAssets))] },
+                { cells: ['Total Assets', ...output.historicalBS.map((h) => money(h.data.totalAssets))], style: 'total' },
+                {
+                  cells: ['Balance Check (A − E&L)', ...output.historicalBS.map((h) => money(h.data.difference))],
+                  style: output.historicalBS.some((h) => Math.abs(h.data.difference) > 1) ? 'error' : 'subtotal',
+                },
+              ],
+              makeYearWidths(190, hLabels.length),
+              1
+            );
+          }
         }
 
         if (ch.sectionKey === 'financial_projections') {
